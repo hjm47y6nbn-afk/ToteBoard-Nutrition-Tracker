@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tote Board</title>
+<meta name="description" content="A personal calorie and protein ledger.">
+<meta name="theme-color" content="#1A1714">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tote Board">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div>
+      <div class="cap lamp">The Tote Board</div>
+      <div class="sub" id="goalLine">&nbsp;</div>
+    </div>
+    <button class="ghost cap" id="settingsBtn" type="button">Settings</button>
+  </header>
+
+  <div class="datenav">
+    <button class="ghost nav" id="prevDay" type="button" aria-label="Previous day">&larr;</button>
+    <div class="datebox">
+      <div class="date" id="dateLabel">&nbsp;</div>
+      <button class="link cap" id="todayBtn" type="button" hidden>back to today</button>
+    </div>
+    <button class="ghost nav" id="nextDay" type="button" aria-label="Next day">&rarr;</button>
+  </div>
+
+  <div id="board"></div>
+
+  <div class="inputArea">
+    <div id="favorites" class="chips"></div>
+    <textarea id="mealText" rows="3"
+      placeholder="Six ounces of grilled salmon, half a cup of rice, and a big handful of arugula with olive oil&hellip;"></textarea>
+    <button id="logBtn" class="primary cap" type="button">Log it</button>
+    <div class="cap hint">Tap the box, use your keyboard mic, then Log it.</div>
+    <div id="logErr" class="err" hidden></div>
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button class="cap" data-tab="today">Today</button>
+    <button class="cap" data-tab="trend">14 days</button>
+    <button class="cap" data-tab="body">Body</button>
+    <button class="cap" data-tab="backup">Backup</button>
+  </nav>
+
+  <section id="panel"></section>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>
