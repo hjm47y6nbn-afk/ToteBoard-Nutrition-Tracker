@@ -138,6 +138,9 @@
   var busy = false;
   var dump = "";
   var dumpKind = "";
+  var bodySel = { weight: null, waist: null };
+  var favOpen = false;
+  var favQuery = "";
 
   /* ------------------------------------------------------------------ *
    * day loading, with the morning stack logged once per day
@@ -318,37 +321,96 @@
            '" role="img">' + bars + line + labels + "</svg>";
   }
 
-  function lineChart(points, goal, color) {
-    if (points.length < 2) return "";
-    var W = 320, H = 120, L = 26, B = 16;
+  /* Points are spaced by their real date, not by position in the list, so a
+     gap in weigh-ins looks like a gap. Tap a point to read its date and value. */
+  function lineChart(points, goal, color, metric, selKey, unit) {
+    if (!points.length) return "";
+    var W = 320, H = 136, L = 32, B = 20, T = 16;
+
     var vals = points.map(function (p) { return p.v; });
     if (goal != null) vals.push(goal);
-    var lo = Math.min.apply(null, vals) - 1;
-    var hi = Math.max.apply(null, vals) + 1;
-    if (hi - lo < 2) { hi = lo + 2; }
-    var x = function (i) { return L + (i / (points.length - 1)) * (W - L - 4); };
-    var y = function (v) { return (H - B) - ((v - lo) / (hi - lo)) * (H - B - 8); };
+    var lo = Math.min.apply(null, vals);
+    var hi = Math.max.apply(null, vals);
+    var padv = Math.max((hi - lo) * 0.15, 0.4);
+    lo -= padv; hi += padv;
 
-    var path = points.map(function (p, i) { return (i ? "L" : "M") + r1(x(i)) + " " + r1(y(p.v)); }).join(" ");
-    var dots = points.map(function (p, i) {
-      return '<circle cx="' + r1(x(i)) + '" cy="' + r1(y(p.v)) + '" r="2.5" fill="' + color + '"></circle>';
-    }).join("");
-    var goalLine = goal == null ? "" :
+    var t0 = parseKey(points[0].key).getTime();
+    var t1 = parseKey(points[points.length - 1].key).getTime();
+    var span = (t1 - t0) || 86400000;
+
+    var x = function (p) { return L + ((parseKey(p.key).getTime() - t0) / span) * (W - L - 8); };
+    var y = function (v) { return (H - B) - ((v - lo) / (hi - lo)) * (H - B - T); };
+
+    var goalLine = goal == null || goal < lo || goal > hi ? "" :
       '<line x1="' + L + '" y1="' + r1(y(goal)) + '" x2="' + W + '" y2="' + r1(y(goal)) +
-      '" stroke="var(--patina)" stroke-dasharray="2 3" stroke-width="1"></line>';
+      '" stroke="var(--patina)" stroke-dasharray="2 3" stroke-width="1"></line>' +
+      '<text x="' + (W - 2) + '" y="' + r1(y(goal) - 3) + '" fill="var(--patina)" font-size="8" ' +
+      'font-family="var(--mono)" text-anchor="end">goal</text>';
+
+    var path = points.length > 1
+      ? '<path d="' + points.map(function (p, i) {
+          return (i ? "L" : "M") + r1(x(p)) + " " + r1(y(p.v));
+        }).join(" ") + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round"></path>'
+      : "";
+
+    var sel = null;
+    var dots = points.map(function (p) {
+      var on = p.key === selKey;
+      if (on) sel = p;
+      return '<circle cx="' + r1(x(p)) + '" cy="' + r1(y(p.v)) + '" r="' + (on ? 4.5 : 2.5) +
+             '" fill="' + (on ? "var(--lamp)" : color) + '"></circle>';
+    }).join("");
+
+    /* generous invisible targets so a fingertip can hit a 2.5px dot */
+    var hits = points.map(function (p) {
+      return '<circle cx="' + r1(x(p)) + '" cy="' + r1(y(p.v)) + '" r="13" fill="transparent" ' +
+             'style="cursor:pointer" data-pt="' + metric + '|' + p.key + '"></circle>';
+    }).join("");
+
+    var callout = "";
+    if (sel) {
+      var cx = x(sel), cy = y(sel.v);
+      var anchor = cx > W * 0.62 ? "end" : (cx < W * 0.2 ? "start" : "middle");
+      callout =
+        '<line x1="' + r1(cx) + '" y1="' + r1(cy) + '" x2="' + r1(cx) + '" y2="' + (H - B) +
+        '" stroke="var(--lamp)" stroke-width="1" stroke-dasharray="2 2" opacity="0.5"></line>' +
+        '<text x="' + r1(cx) + '" y="' + r1(Math.max(cy - 9, 9)) + '" fill="var(--lamp)" font-size="10" ' +
+        'font-family="var(--mono)" text-anchor="' + anchor + '">' + r1(sel.v) + "</text>";
+    }
+
     var axis = [hi, lo].map(function (v) {
       return '<text x="0" y="' + r1(y(v) + 3) + '" fill="var(--dim)" font-size="8" font-family="var(--mono)">' +
              r1(v) + "</text>";
     }).join("");
-    var ends = [0, points.length - 1].map(function (i) {
-      return '<text x="' + r1(x(i)) + '" y="' + H + '" fill="var(--dim)" font-size="8" ' +
+
+    var ends = (points.length > 1 ? [0, points.length - 1] : [0]).map(function (i) {
+      var p = points[i];
+      return '<text x="' + r1(x(p)) + '" y="' + (H - 4) + '" fill="var(--dim)" font-size="8" ' +
              'font-family="var(--mono)" text-anchor="' + (i ? "end" : "start") + '">' +
-             esc(points[i].short) + "</text>";
+             esc(p.short) + "</text>";
     }).join("");
 
-    return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img">' +
-           goalLine + '<path d="' + path + '" fill="none" stroke="' + color + '" stroke-width="2"></path>' +
-           dots + axis + ends + "</svg>";
+    return '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img">' +
+           goalLine + path + dots + callout + axis + ends + hits + "</svg>";
+  }
+
+  /* The line under a chart that names what you just tapped. */
+  function readout(points, selKey, unit) {
+    if (!points.length) return "";
+    var p = null;
+    points.forEach(function (q) { if (q.key === selKey) p = q; });
+    if (!p) {
+      return '<div class="readout dimmed">Tap a point to see its date and value.</div>';
+    }
+    var i = points.indexOf(p);
+    var delta = "";
+    if (i > 0) {
+      var d = p.v - points[i - 1].v;
+      delta = '<span class="' + (d > 0 ? "up" : d < 0 ? "down" : "") + '">' +
+              (d > 0 ? "+" : "") + r1(d) + "</span> since " + esc(points[i - 1].short);
+    }
+    return '<div class="readout"><b>' + esc(prettyDate(p.key)) + "</b> &middot; " +
+           r1(p.v) + " " + unit + (delta ? ' <span class="delta">' + delta + "</span>" : "") + "</div>";
   }
 
   /* ------------------------------------------------------------------ *
@@ -389,12 +451,71 @@
       "</div>";
   }
 
+  /* A chip-sized name from the parser's long label: drop parentheticals, clip. */
+  function shortName(label) {
+    var s = String(label)
+      .replace(/\s*\([^)]*\)/g, " ")
+      .replace(/\s+/g, " ")
+      .replace(/\s+([,;])/g, "$1")
+      .replace(/^[,;\s]+|[,;\s]+$/g, "");
+    if (s.length > 26) s = s.slice(0, 25).replace(/[\s,]+$/, "") + "\u2026";
+    return s || String(label).slice(0, 26);
+  }
+
+  function favName(f) { return f.short || shortName(f.label); }
+
+  /* Live favorites, most-used first; archived ones never appear here. */
+  function activeFavorites() {
+    return profile.favorites
+      .map(function (f, i) { return { f: f, i: i }; })
+      .filter(function (o) { return !o.f.archived; })
+      .sort(function (a, b) { return (b.f.uses || 0) - (a.f.uses || 0); });
+  }
+
   function renderFavorites() {
     var el = $("#favorites");
-    if (!profile.favorites.length) { el.innerHTML = ""; return; }
-    el.innerHTML = profile.favorites.map(function (f, i) {
-      return '<button class="chip" data-fav="' + i + '" type="button">+ ' + esc(f.label) + "</button>";
+    var list = activeFavorites();
+    if (!list.length) { el.innerHTML = ""; return; }
+
+    var TOP = 4;
+    var top = list.slice(0, TOP);
+    var rest = list.slice(TOP);
+
+    var html = top.map(function (o) {
+      return '<button class="chip" data-fav="' + o.i + '" type="button">+ ' + esc(favName(o.f)) + "</button>";
     }).join("");
+
+    if (rest.length) {
+      html += '<button class="chip more" id="moreFav" type="button">' +
+              (favOpen ? "Close" : rest.length + " more \u25BE") + "</button>";
+    }
+
+    if (favOpen) {
+      html +=
+        '<div class="favdrop">' +
+          '<input type="text" id="favSearch" placeholder="Search favorites" ' +
+            'autocomplete="off" spellcheck="false" value="' + esc(favQuery) + '">' +
+          '<div class="favlist">' +
+            (function () {
+              var q = favQuery.trim().toLowerCase();
+              var hits = list.filter(function (o) {
+                return !q || favName(o.f).toLowerCase().indexOf(q) >= 0 ||
+                       String(o.f.label).toLowerCase().indexOf(q) >= 0;
+              });
+              if (!hits.length) return '<div class="note" style="padding:10px 2px">Nothing matches.</div>';
+              return hits.map(function (o) {
+                return '<button class="favrow" data-fav="' + o.i + '" type="button">' +
+                         '<span class="fn">' + esc(favName(o.f)) + "</span>" +
+                         '<span class="p">' + r1(o.f.protein) + "p</span>" +
+                         '<span class="c">' + Math.round(o.f.cal) + "</span>" +
+                       "</button>";
+              }).join("");
+            })() +
+          "</div>" +
+        "</div>";
+    }
+
+    el.innerHTML = html;
   }
 
   function renderTapePanel() {
@@ -452,12 +573,40 @@
     return html;
   }
 
+  /* Every recorded value for one metric, oldest first, each carrying its date. */
+  function seriesFor(metric) {
+    var out = [];
+    allDayKeys().forEach(function (k) {
+      var d = loadDay(k);
+      var v = d[metric];
+      if (v != null && v !== "") {
+        out.push({ key: k, v: Number(v), short: shortDate(k), pretty: prettyDate(k) });
+      }
+    });
+    return out;
+  }
+
+  function measurementList(points, metric, selKey, unit) {
+    if (!points.length) return "";
+    var rows = points.slice().reverse().map(function (p, i, arr) {
+      var prev = arr[i + 1];
+      var d = prev ? p.v - prev.v : null;
+      var deltaCell = d === null ? "&nbsp;"
+        : '<span class="' + (d > 0 ? "up" : d < 0 ? "down" : "") + '">' +
+          (d > 0 ? "+" : "") + r1(d) + "</span>";
+      return '<div class="mrow' + (p.key === selKey ? " on" : "") + '" data-pt="' + metric + "|" + p.key + '">' +
+               '<div class="mdate">' + esc(p.pretty) + "</div>" +
+               '<div class="mval">' + r1(p.v) + " " + unit + "</div>" +
+               '<div class="mdelta">' + deltaCell + "</div>" +
+               '<button class="x" data-clear="' + metric + "|" + p.key + '" aria-label="Clear">&times;</button>' +
+             "</div>";
+    }).join("");
+    return '<div class="mlist">' + rows + "</div>";
+  }
+
   function renderBodyPanel() {
-    var rows = historyWindow(90);
-    var w = rows.filter(function (r) { return r.weight != null; })
-                .map(function (r) { return { v: Number(r.weight), short: r.short }; });
-    var ws = rows.filter(function (r) { return r.waist != null; })
-                 .map(function (r) { return { v: Number(r.waist), short: r.short }; });
+    var w = seriesFor("weight");
+    var ws = seriesFor("waist");
 
     var html =
       '<div class="grid2" style="margin-bottom:16px">' +
@@ -468,19 +617,26 @@
           '<input type="number" step="0.1" inputmode="decimal" id="waistIn" placeholder="38.0" value="' +
           (day.waist == null ? "" : day.waist) + '"></div>' +
       "</div>" +
-      '<button class="primary teal" id="saveBody" type="button">Save for ' + esc(prettyDate(viewKey)) + "</button>";
+      '<button class="primary teal" id="saveBody" type="button">Save for ' + esc(prettyDate(viewKey)) + "</button>" +
+      '<div class="cap hint">Use the &larr; arrows at the top to fill in a day you missed.</div>';
 
-    if (w.length > 1) {
-      html += '<span class="cap chartLabel">Weight, lb</span>' + lineChart(w, profile.goalWeight, "var(--parch)");
+    html += '<hr class="sep"><h3 class="sect">Weight</h3>';
+    if (w.length) {
+      html += lineChart(w, profile.goalWeight, "var(--parch)", "weight", bodySel.weight, "lb") +
+              readout(w, bodySel.weight, "lb") +
+              measurementList(w, "weight", bodySel.weight, "lb");
     } else {
-      html += '<div class="note" style="margin-top:20px">Log a couple of mornings and the weight line shows up here. ' +
-              "Same scale, same time of day.</div>";
+      html += '<div class="note">No weigh-ins recorded yet. Same scale, same time of day.</div>';
     }
-    if (ws.length > 1) {
-      html += '<span class="cap chartLabel">Waist, in</span>' + lineChart(ws, null, "var(--patina)");
+
+    html += '<hr class="sep"><h3 class="sect">Waist</h3>';
+    if (ws.length) {
+      html += lineChart(ws, null, "var(--patina)", "waist", bodySel.waist, "in") +
+              readout(ws, bodySel.waist, "in") +
+              measurementList(ws, "waist", bodySel.waist, "in");
     } else {
-      html += '<div class="note" style="margin-top:16px">Waist once a week, at the navel, is the one measurement ' +
-              "that tells you whether you are losing fat rather than muscle. The scale cannot.</div>";
+      html += '<div class="note">Waist once a week, at the navel, is the one measurement that tells you ' +
+              "whether you are losing fat rather than muscle. The scale cannot.</div>";
     }
     return html;
   }
@@ -549,11 +705,22 @@
 
       '<hr class="sep"><h3 class="sect">Favorites</h3>' +
       (profile.favorites.length
-        ? profile.favorites.map(function (f, i) {
-            return '<div class="row"><div class="label">' + esc(f.label) + "</div>" +
-                   '<div class="p">' + r1(f.protein) + "p</div>" +
-                   '<div class="c">' + Math.round(f.cal) + "</div>" +
-                   '<button class="x" data-unfav="' + i + '" type="button" aria-label="Remove">&times;</button></div>';
+        ? '<div class="note" style="margin-bottom:12px">The name is yours to edit — it is what shows on the ' +
+          "chip. Archive keeps an item out of the picker without losing anything you already logged.</div>" +
+          profile.favorites.map(function (f, i) {
+            return '<div class="favedit' + (f.archived ? " archived" : "") + '">' +
+                     '<input type="text" data-favname="' + i + '" value="' + esc(favName(f)) + '">' +
+                     '<div class="favmeta">' +
+                       '<span class="full">' + esc(f.label) + "</span>" +
+                       '<span class="nums">' + r1(f.protein) + "p &middot; " + Math.round(f.cal) + " cal" +
+                         (f.uses ? " &middot; used " + f.uses + "\u00d7" : "") + "</span>" +
+                     "</div>" +
+                     '<div class="favacts">' +
+                       '<button class="ghost tiny" data-arch="' + i + '" type="button">' +
+                         (f.archived ? "Restore" : "Archive") + "</button>" +
+                       '<button class="ghost tiny danger" data-unfav="' + i + '" type="button">Delete</button>' +
+                     "</div>" +
+                   "</div>";
           }).join("")
         : '<div class="note">Star an item on the tape and it becomes a one-tap chip above the input — ' +
           "fixed numbers every time, no re-estimating. Your bread, your cottage cheese, your usual eggs.</div>");
@@ -710,15 +877,40 @@
   });
 
   $("#favorites").addEventListener("click", function (ev) {
-    var b = ev.target.closest("button[data-fav]");
+    if (ev.target.closest("#moreFav")) {
+      favOpen = !favOpen;
+      favQuery = "";
+      renderFavorites();
+      if (favOpen) {
+        var s = $("#favSearch");
+        if (s) s.scrollIntoView({ block: "nearest" });
+      }
+      return;
+    }
+    var b = ev.target.closest("[data-fav]");
     if (!b) return;
-    var f = profile.favorites[Number(b.dataset.fav)];
+    var idx = Number(b.dataset.fav);
+    var f = profile.favorites[idx];
     if (!f) return;
-    var item = clone(f);
-    item.id = Date.now() + "-f";
-    item.ts = Date.now();
+    var item = {
+      label: f.label, cal: f.cal, protein: f.protein, carb: f.carb, fat: f.fat, fiber: f.fiber,
+      id: Date.now() + "-f", ts: Date.now()
+    };
+    f.uses = (f.uses || 0) + 1;
+    saveProfile();
     day.entries.push(item);
+    favOpen = false;
+    favQuery = "";
     persist();
+  });
+
+  $("#favorites").addEventListener("input", function (ev) {
+    if (ev.target.id !== "favSearch") return;
+    favQuery = ev.target.value;
+    var pos = ev.target.selectionStart;
+    renderFavorites();
+    var s = $("#favSearch");
+    if (s) { s.focus(); try { s.setSelectionRange(pos, pos); } catch (e) {} }
   });
 
   $("#panel").addEventListener("click", function (ev) {
@@ -740,8 +932,10 @@
       profile.favorites.forEach(function (f, i) { if (f.label === entry.label) at = i; });
       if (at >= 0) profile.favorites.splice(at, 1);
       else profile.favorites.push({
-        label: entry.label, cal: entry.cal, protein: entry.protein,
-        carb: entry.carb, fat: entry.fat, fiber: entry.fiber
+        label: entry.label, short: shortName(entry.label),
+        cal: entry.cal, protein: entry.protein,
+        carb: entry.carb, fat: entry.fat, fiber: entry.fiber,
+        uses: 0, archived: false
       });
       saveProfile();
       render();
@@ -751,6 +945,32 @@
     if ((b = t.closest("button[data-unfav]"))) {
       profile.favorites.splice(Number(b.dataset.unfav), 1);
       saveProfile();
+      render();
+      return;
+    }
+
+    if ((b = t.closest("button[data-arch]"))) {
+      var fa = profile.favorites[Number(b.dataset.arch)];
+      if (fa) { fa.archived = !fa.archived; saveProfile(); render(); }
+      return;
+    }
+
+    /* the × must be tested before the row it sits inside */
+    if ((b = t.closest("button[data-clear]"))) {
+      var cp = String(b.dataset.clear).split("|");
+      var cd = loadDay(cp[1]);
+      cd[cp[0]] = null;
+      saveDay(cp[1], cd);
+      if (cp[1] === viewKey) day = cd;
+      if (bodySel[cp[0]] === cp[1]) bodySel[cp[0]] = null;
+      render();
+      return;
+    }
+
+    /* tapping a chart point, or a row in the list under it */
+    if ((b = t.closest("[data-pt]"))) {
+      var parts = String(b.getAttribute("data-pt")).split("|");
+      bodySel[parts[0]] = bodySel[parts[0]] === parts[1] ? null : parts[1];
       render();
       return;
     }
@@ -833,6 +1053,16 @@
       renderBoard();
       $("#goalLine").textContent =
         (day.weight != null ? day.weight + " → " : "") + profile.goalWeight + " lb, slowly";
+      return;
+    }
+    if (t.dataset && t.dataset.favname) {
+      var fe = profile.favorites[Number(t.dataset.favname)];
+      if (fe) {
+        var nm = t.value.trim();
+        fe.short = nm || shortName(fe.label);
+        saveProfile();
+        renderFavorites();
+      }
       return;
     }
     if (t.id === "apiKeyIn") { profile.apiKey = t.value.trim(); saveProfile(); return; }

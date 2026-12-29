@@ -282,3 +282,92 @@ svg.chart { width: 100%; height: auto; display: block; }
 
 hr.sep { border: none; border-top: 1px solid var(--rule); margin: 26px 0 18px; }
 h3.sect { font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); font-weight: normal; margin: 0 0 10px; }
+
+/* ---- favorites picker ---- */
+.chip.more { color: var(--lamp); border-color: var(--lamp); }
+
+.favdrop {
+  flex: 1 1 100%;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  margin-top: 2px;
+}
+.favdrop input[type="text"] {
+  border: none;
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 10px 11px;
+}
+.favlist { max-height: 46vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.favrow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--rule);
+  color: var(--parch);
+  text-align: left;
+  padding: 11px;
+}
+.favrow:last-child { border-bottom: none; }
+.favrow .fn { flex: 1; font-family: var(--serif); font-size: 14.5px; }
+.favrow .p  { font-family: var(--mono); font-size: 11px; color: var(--patina); font-variant-numeric: tabular-nums; }
+.favrow .c  { font-family: var(--mono); font-size: 11px; color: var(--lamp);   font-variant-numeric: tabular-nums; }
+
+/* ---- favorites management ---- */
+.favedit { border-bottom: 1px solid var(--rule); padding: 12px 0; }
+.favedit.archived { opacity: 0.45; }
+.favedit input[type="text"] {
+  font-family: var(--serif);
+  font-size: 15px;
+  padding: 8px 10px;
+}
+.favmeta { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 8px; }
+.favmeta .full {
+  font-family: var(--serif);
+  font-size: 12px;
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.favmeta .nums {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+}
+.favacts { display: flex; gap: 8px; }
+.ghost.tiny { font-size: 9px; letter-spacing: 0.14em; padding: 7px 10px; }
+.ghost.tiny.danger { color: var(--rust); border-color: var(--rule); }
+
+/* ---- chart readout + measurement list ---- */
+.readout {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--parch);
+  padding: 8px 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+.readout b { color: var(--lamp); font-weight: 500; }
+.readout.dimmed { color: var(--dim); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
+.readout .delta { color: var(--dim); }
+.up   { color: var(--rust); }
+.down { color: var(--patina); }
+
+.mlist { margin-top: 10px; border-top: 1px solid var(--rule); }
+.mrow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--rule);
+  cursor: pointer;
+}
+.mrow.on { background: rgba(232, 163, 61, 0.09); }
+.mrow .mdate  { flex: 1; font-family: var(--serif); font-size: 14px; }
+.mrow .mval   { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.mrow .mdelta { font-family: var(--mono); font-size: 11px; min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }

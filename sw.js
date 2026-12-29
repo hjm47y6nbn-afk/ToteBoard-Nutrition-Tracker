@@ -2,7 +2,7 @@
    Bump CACHE whenever app.js, app.css or index.html changes,
    otherwise phones keep serving the old copy. */
 
-var CACHE = "tote-board-v1";
+var CACHE = "tote-board-v2";
 
 var SHELL = [
   "./",
