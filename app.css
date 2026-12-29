@@ -371,3 +371,37 @@ h3.sect { font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; tex
 .mrow .mdate  { flex: 1; font-family: var(--serif); font-size: 14px; }
 .mrow .mval   { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
 .mrow .mdelta { font-family: var(--mono); font-size: 11px; min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---- combining tape lines ---- */
+.tapebar { padding: 10px 0 2px; }
+
+.combar {
+  border: 1px solid var(--lamp);
+  background: var(--panel);
+  padding: 12px;
+  margin: 10px 0 4px;
+}
+.combar > .cap { display: block; margin-bottom: 8px; }
+.combar input[type="text"] {
+  font-family: var(--serif);
+  font-size: 15px;
+  padding: 10px;
+}
+.comsum { display: block; margin: 8px 0 10px; color: var(--lamp); letter-spacing: 0.1em; }
+
+.row.pick { cursor: pointer; gap: 10px; }
+.row.pick.on { background: rgba(95, 168, 160, 0.10); }
+.row.pick .box {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  align-self: center;
+}
+.row.pick.on .box { background: var(--patina); border-color: var(--patina); }

@@ -141,6 +141,9 @@
   var bodySel = { weight: null, waist: null };
   var favOpen = false;
   var favQuery = "";
+  var combining = false;
+  var combineSel = {};
+  var comboName = "";
 
   /* ------------------------------------------------------------------ *
    * day loading, with the morning stack logged once per day
@@ -522,8 +525,42 @@
     if (!day.entries.length) {
       return '<div class="empty">Nothing logged yet. Describe the first thing you ate.</div>';
     }
-    return day.entries.map(function (e) {
+
+    var head = "";
+    if (combining) {
+      var picked = day.entries.filter(function (e) { return combineSel[e.id]; });
+      var t = sum(picked);
+      head =
+        '<div class="combar">' +
+          '<div class="cap">Pick the lines that belong together</div>' +
+          '<input type="text" id="comboName" placeholder="Name it, e.g. Morning tea" ' +
+            'autocomplete="off" value="' + esc(comboName) + '">' +
+          '<div class="comsum cap">' + picked.length + " selected" +
+            (picked.length ? " \u00b7 " + Math.round(t.cal) + " cal \u00b7 " + r1(t.protein) + " g protein" : "") +
+          "</div>" +
+          '<div class="grid2">' +
+            '<button class="primary teal" id="comboSave" type="button"' +
+              (picked.length < 2 || !comboName.trim() ? " disabled" : "") + ">Combine &amp; save</button>" +
+            '<button class="ghost" id="comboCancel" type="button">Cancel</button>' +
+          "</div>" +
+        "</div>";
+    } else {
+      head = '<div class="tapebar">' +
+               '<button class="ghost tiny" id="combineBtn" type="button">Combine lines\u2026</button>' +
+             "</div>";
+    }
+
+    return head + day.entries.map(function (e) {
       var pinned = profile.favorites.some(function (f) { return f.label === e.label; });
+      if (combining) {
+        var on = !!combineSel[e.id];
+        return '<div class="row pick' + (on ? " on" : "") + '" data-pick="' + esc(e.id) + '">' +
+          '<div class="box">' + (on ? "\u2713" : "") + "</div>" +
+          '<div class="label">' + esc(e.label) + "</div>" +
+          '<div class="p">' + r1(e.protein) + "p</div>" +
+          '<div class="c">' + Math.round(e.cal) + "</div>" +
+        "</div>";
+      }
       return '<div class="row">' +
         '<div class="label">' + esc(e.label) + "</div>" +
         '<div class="p">' + r1(e.protein) + "p</div>" +
@@ -955,6 +992,71 @@
       return;
     }
 
+    /* ---- combining several tape lines into one named item ---- */
+
+    if (t.id === "combineBtn") {
+      combining = true;
+      combineSel = {};
+      comboName = "";
+      render();
+      return;
+    }
+
+    if (t.id === "comboCancel") {
+      combining = false;
+      combineSel = {};
+      comboName = "";
+      render();
+      return;
+    }
+
+    if ((b = t.closest("[data-pick]"))) {
+      var pid = b.dataset.pick;
+      if (combineSel[pid]) delete combineSel[pid]; else combineSel[pid] = true;
+      render();
+      var nameBox = $("#comboName");
+      if (nameBox) nameBox.value = comboName;
+      return;
+    }
+
+    if (t.id === "comboSave") {
+      var nm = comboName.trim();
+      var picked = day.entries.filter(function (e) { return combineSel[e.id]; });
+      if (picked.length < 2 || !nm) return;
+
+      var tot = sum(picked);
+      var first = day.entries.indexOf(picked[0]);
+      var merged = {
+        label: nm,
+        cal: r1(tot.cal), protein: r1(tot.protein), carb: r1(tot.carb),
+        fat: r1(tot.fat), fiber: r1(tot.fiber),
+        id: Date.now() + "-c", ts: Date.now(),
+        parts: picked.map(function (e) { return e.label; })
+      };
+
+      /* replace the picked lines with the single combined one, in place */
+      day.entries = day.entries.filter(function (e) { return !combineSel[e.id]; });
+      day.entries.splice(Math.max(first, 0), 0, merged);
+
+      var already = -1;
+      profile.favorites.forEach(function (f, i) { if (f.label === nm) already = i; });
+      var fav = {
+        label: nm, short: shortName(nm),
+        cal: merged.cal, protein: merged.protein, carb: merged.carb,
+        fat: merged.fat, fiber: merged.fiber,
+        uses: 0, archived: false, parts: merged.parts
+      };
+      if (already >= 0) profile.favorites[already] = fav;
+      else profile.favorites.push(fav);
+      saveProfile();
+
+      combining = false;
+      combineSel = {};
+      comboName = "";
+      persist();
+      return;
+    }
+
     /* the × must be tested before the row it sits inside */
     if ((b = t.closest("button[data-clear]"))) {
       var cp = String(b.dataset.clear).split("|");
@@ -1042,6 +1144,16 @@
       day.waist = isNaN(sv) ? null : sv;
       persist();
       return;
+    }
+  });
+
+  $("#panel").addEventListener("input", function (ev) {
+    if (ev.target.id !== "comboName") return;
+    comboName = ev.target.value;
+    var btn = $("#comboSave");
+    if (btn) {
+      var n = day.entries.filter(function (e) { return combineSel[e.id]; }).length;
+      btn.disabled = n < 2 || !comboName.trim();
     }
   });
 
